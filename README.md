@@ -1,3 +1,4 @@
+**[Home](README.md)** | **[AI Prompting](PROMPT.md)**
 # iOS Liquid Glass UI — CSS & SVG Refraction Showcase
 
 A zero-dependency, single-file implementation of the **iOS 26 Liquid Glass** aesthetic using pure HTML, CSS, and JavaScript. It combines universal frosted-glass CSS with real-time, mathematically generated **SVG `feDisplacementMap` optical refraction** on Chromium browsers.
