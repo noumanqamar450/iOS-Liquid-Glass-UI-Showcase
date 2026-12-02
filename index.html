@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iOS Liquid Glass Controls — CSS &amp; SVG Refraction</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE RESET
+       ========================================================================== */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Universal Layer 1 Glass Tokens (Applied strictly to interactive controls) */
+      --glass-bg: rgb(255 255 255 / 0.13);
+      --glass-bg-hover: rgb(255 255 255 / 0.21);
+      --glass-bg-active: rgb(255 255 255 / 0.28);
+      --glass-rim-top: rgb(255 255 255 / 0.72);
+      --glass-rim-bottom: rgb(255 255 255 / 0.18);
+      --glass-hairline: rgb(255 255 255 / 0.26);
+      --glass-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+      --glass-blur: 6px;
+      --glass-saturate: 160%;
+
+      /* iOS Accent Palette */
+      --ios-blue: #0a84ff;
+      --ios-green: #30d158;
+      --ios-emerald: #10b981;
+      --ios-purple: #bf5af2;
+      --ios-red: #ff453a;
+      --ios-pink: #ff375f;
+
+      /* Typography */
+      --text-primary: rgb(255 255 255 / 0.96);
+      --text-secondary: rgb(255 255 255 / 0.74);
+      --text-muted: rgb(255 255 255 / 0.54);
+      --divider: rgb(255 255 255 / 0.18);
+    }
+
+    /* Dark Glass Theme toggled by the Dark Glass switch */
+    body.dark-glass-mode {
+      --glass-bg: rgb(14 17 26 / 0.44);
+      --glass-bg-hover: rgb(18 22 34 / 0.56);
+      --glass-bg-active: rgb(24 30 46 / 0.66);
+      --glass-rim-top: rgb(255 255 255 / 0.46);
+      --glass-rim-bottom: rgb(255 255 255 / 0.1);
+      --glass-hairline: rgb(255 255 255 / 0.18);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background-color: #0b0f19;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      border: none;
+      background: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ==========================================================================
+       2. HIGH-CONTRAST SWITCHABLE BACKDROPS (DIRECTLY BEHIND ALL CONTROLS)
+       ========================================================================== */
+    .backdrop-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      transition: background 0.5s var(--smooth);
+    }
+
+    /* Theme 1: Vibrant Mesh + Crisp Typography & Geometric Shapes */
+    .backdrop-stage[data-theme="mesh"] {
+      background:
+        radial-gradient(circle at 14% 18%, #ff3b82 0%, transparent 44%),
+        radial-gradient(circle at 86% 20%, #00c2ff 0%, transparent 46%),
+        radial-gradient(circle at 76% 80%, #7c3aed 0%, transparent 48%),
+        radial-gradient(circle at 20% 84%, #ff9f0a 0%, transparent 44%),
+        linear-gradient(135deg, #10162f 0%, #1b1035 50%, #0d1d36 100%);
+    }
+
+    .backdrop-mesh-art {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .backdrop-stage[data-theme="mesh"] .backdrop-mesh-art {
+      opacity: 1;
+    }
+
+    .mesh-stripes {
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        -35deg,
+        rgb(255 255 255 / 0.15) 0px,
+        rgb(255 255 255 / 0.15) 2px,
+        transparent 2px,
+        transparent 32px
+      );
+    }
+
+    .mesh-typography {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      align-items: center;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.9;
+      text-transform: uppercase;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .mesh-typography span {
+      font-size: clamp(3.5rem, 13vw, 11rem);
+      white-space: nowrap;
+      color: rgb(255 255 255 / 0.19);
+      -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.32);
+    }
+
+    /* Theme 2: Architectural Grid Lines */
+    .backdrop-stage[data-theme="grid"] {
+      background: repeating-linear-gradient(
+        45deg,
+        #ff2d55 0px,
+        #ff2d55 28px,
+        #ff9f0a 28px,
+        #ff9f0a 56px,
+        #30d158 56px,
+        #30d158 84px,
+        #0a84ff 84px,
+        #0a84ff 112px,
+        #bf5af2 112px,
+        #bf5af2 140px
+      );
+    }
+
+    .backdrop-grid-art {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      background:
+        linear-gradient(rgb(10 14 26 / 0.56), rgb(10 14 26 / 0.56)),
+        linear-gradient(to right, rgb(255 255 255 / 0.38) 1px, transparent 1px),
+        linear-gradient(to bottom, rgb(255 255 255 / 0.38) 1px, transparent 1px);
+      background-size: 100% 100%, 34px 34px, 34px 34px;
+    }
+    .backdrop-stage[data-theme="grid"] .backdrop-grid-art {
+      opacity: 1;
+    }
+
+    /* Theme 3: Deep Aurora */
+    .backdrop-stage[data-theme="aurora"] {
+      background:
+        radial-gradient(ellipse 70% 55% at 20% 25%, rgb(0 212 180 / 0.58) 0%, transparent 60%),
+        radial-gradient(ellipse 65% 55% at 82% 30%, rgb(138 66 255 / 0.58) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 50% 85%, rgb(255 94 108 / 0.52) 0%, transparent 60%),
+        linear-gradient(180deg, #060b16 0%, #0d1326 100%);
+    }
+
+    .backdrop-aurora-art {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      background-image: radial-gradient(rgb(255 255 255 / 0.4) 1.5px, transparent 1.5px);
+      background-size: 26px 26px;
+    }
+    .backdrop-stage[data-theme="aurora"] .backdrop-aurora-art {
+      opacity: 0.72;
+    }
+
+    /* ==========================================================================
+       3. LAYER 1 & LAYER 3: LIQUID GLASS ENGINE (ONLY ON INTERACTIVE CONTROLS)
+       ========================================================================== */
+    .liquid-glass {
+      position: relative;
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim-top),
+        inset 0 -1px 0 var(--glass-rim-bottom),
+        inset 0 0 0 1px var(--glass-hairline),
+        var(--glass-shadow);
+      isolation: isolate;
+      transition:
+        transform 0.42s var(--spring),
+        background-color 0.22s ease,
+        box-shadow 0.25s ease;
+    }
+
+    /* Pointer-Tracking Radial Specular Sheen */
+    .liquid-glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(
+        circle 110px at var(--mx, 50%) var(--my, 0%),
+        rgb(255 255 255 / 0.42),
+        rgb(255 255 255 / 0.1) 45%,
+        transparent 75%
+      );
+      opacity: 0.78;
+      transition: opacity 0.22s ease;
+      z-index: 1;
+    }
+
+    .liquid-glass:hover::before,
+    .liquid-glass:active::before {
+      opacity: 1;
+    }
+
+    .liquid-glass > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Layer 3: Chromium SVG Refraction Active State */
+    .liquid-glass.is-refracting {
+      background: rgb(255 255 255 / 0.08);
+    }
+
+    body.dark-glass-mode .liquid-glass.is-refracting {
+      background: rgb(14 17 26 / 0.34);
+    }
+
+    /* Luminous iOS Keyboard Focus Ring */
+    .liquid-glass:focus-visible,
+    .lg-focusable:focus-visible {
+      outline: none;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.95),
+        inset 0 0 0 1.5px rgb(255 255 255 / 0.8),
+        0 0 0 3px rgb(10 132 255 / 0.88),
+        0 0 22px rgb(10 132 255 / 0.55),
+        var(--glass-shadow);
+    }
+
+    /* Accessibility Fallbacks */
+    @media (prefers-reduced-transparency: reduce) {
+      .liquid-glass,
+      .liquid-glass.is-refracting {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        background: rgb(28 32 46 / 0.92) !important;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      .liquid-glass {
+        box-shadow:
+          inset 0 0 0 2px rgb(255 255 255 / 0.9),
+          0 8px 24px rgb(0 0 0 / 0.5);
+      }
+    }
+
+    /* ==========================================================================
+       4. OPEN, FLAT LAYOUT (NO GLASS BOXES, NO GLASS CARDS)
+       ========================================================================== */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 36px 24px 136px;
+      display: flex;
+      flex-direction: column;
+      gap: 40px;
+    }
+
+    /* Flat Open Header */
+    .top-header {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .header-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-block h1 {
+      font-size: clamp(1.6rem, 3.6vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      text-shadow: 0 2px 16px rgb(0 0 0 / 0.35);
+    }
+
+    .brand-block p {
+      margin-top: 4px;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      text-shadow: 0 1px 10px rgb(0 0 0 / 0.35);
+    }
+
+    /* Flat Status Badge */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgb(0 0 0 / 0.32);
+      border: 1px solid rgb(255 255 255 / 0.22);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff9f0a;
+      box-shadow: 0 0 10px #ff9f0a;
+    }
+
+    .status-badge.active .status-dot {
+      background: var(--ios-green);
+      box-shadow: 0 0 10px var(--ios-green);
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    /* Backdrop Selector Pill Buttons (Liquid Glass) */
+    .bg-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bg-pill {
+      padding: 9px 17px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .bg-pill:hover {
+      background: var(--glass-bg-hover);
+      color: #fff;
+      transform: translateY(-1px) scale(1.02);
+    }
+
+    .bg-pill:active {
+      transform: scale(0.95);
+    }
+
+    .bg-pill.is-active {
+      background: rgb(255 255 255 / 0.26);
+      color: #fff;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.9),
+        inset 0 0 0 1px rgb(255 255 255 / 0.48),
+        0 8px 22px rgb(0 0 0 / 0.28);
+    }
+
+    /* Minimal Flat Inline Sliders (NO glass) */
+    .sliders-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .slider-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+    }
+
+    .slider-item output {
+      min-width: 24px;
+      text-align: right;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 112px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.26);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+      transition: transform 0.2s var(--spring);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    /* Flat Open Sections (Only Typography + Hairline Divider) */
+    .showcase-section {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      padding-bottom: 34px;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .showcase-section:last-of-type {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .section-header h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      text-shadow: 0 2px 12px rgb(0 0 0 / 0.35);
+    }
+
+    .section-header span {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
+    }
+
+    /* ==========================================================================
+       5. COMPONENT 1: ALL LIQUID GLASS BUTTONS
+       ========================================================================== */
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .lg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      user-select: none;
+    }
+
+    .lg-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      background: var(--glass-bg-hover);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.88),
+        inset 0 -1px 0 rgb(255 255 255 / 0.26),
+        inset 0 0 0 1px rgb(255 255 255 / 0.38),
+        0 14px 34px rgb(0 0 0 / 0.32);
+    }
+
+    .lg-btn:active {
+      transform: scale(0.94);
+      background: var(--glass-bg-active);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.98),
+        inset 0 0 0 1.5px rgb(255 255 255 / 0.6),
+        0 6px 16px rgb(0 0 0 / 0.28);
+    }
+
+    .lg-btn svg {
+      width: 18px;
+      height: 18px;
+      transition: transform 0.3s var(--spring);
+    }
+
+    .lg-btn-primary:hover svg {
+      transform: translateX(3px);
+    }
+
+    /* Subtle Clear Glass */
+    .lg-btn-clear {
+      background: rgb(255 255 255 / 0.06);
+    }
+
+    /* iOS Blue Tint Glass */
+    .lg-btn-blue {
+      background: rgb(10 132 255 / 0.34);
+      box-shadow:
+        inset 0 1px 0 rgb(170 220 255 / 0.85),
+        inset 0 -1px 0 rgb(10 132 255 / 0.35),
+        inset 0 0 0 1px rgb(120 190 255 / 0.48),
+        0 10px 28px rgb(10 132 255 / 0.3);
+    }
+    .lg-btn-blue:hover {
+      background: rgb(10 132 255 / 0.46);
+    }
+
+    /* Emerald Tint Glass */
+    .lg-btn-emerald {
+      background: rgb(16 185 129 / 0.32);
+      box-shadow:
+        inset 0 1px 0 rgb(167 243 208 / 0.85),
+        inset 0 -1px 0 rgb(16 185 129 / 0.35),
+        inset 0 0 0 1px rgb(110 231 183 / 0.45),
+        0 10px 28px rgb(16 185 129 / 0.28);
+    }
+    .lg-btn-emerald:hover {
+      background: rgb(16 185 129 / 0.44);
+    }
+
+    /* Destructive Red Tint Glass */
+    .lg-btn-red {
+      background: rgb(255 69 58 / 0.34);
+      box-shadow:
+        inset 0 1px 0 rgb(255 180 175 / 0.82),
+        inset 0 -1px 0 rgb(255 69 58 / 0.35),
+        inset 0 0 0 1px rgb(255 130 120 / 0.48),
+        0 10px 28px rgb(255 69 58 / 0.3);
+    }
+    .lg-btn-red:hover {
+      background: rgb(255 69 58 / 0.46);
+    }
+
+    /* Circular & Squircle Icon Buttons */
+    .lg-icon-btn {
+      width: 54px;
+      height: 54px;
+      padding: 0;
+      border-radius: 50%;
+    }
+
+    .lg-icon-btn.squircle {
+      border-radius: 17px;
+    }
+
+    .lg-icon-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .lg-icon-btn.is-liked svg {
+      fill: var(--ios-pink);
+      stroke: var(--ios-pink);
+      animation: heartPop 0.45s var(--spring);
+    }
+
+    @keyframes heartPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.38); }
+      100% { transform: scale(1); }
+    }
+
+    /* ==========================================================================
+       6. COMPONENT 2: SWITCH BUTTONS WITH OVERHANGING LIQUID GLASS OVERLAY
+       ========================================================================== */
+    .switch-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 32px;
+    }
+
+    /* Open, flat label + switch item (NO box/card) */
+    .switch-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .switch-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .switch-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      text-shadow: 0 1px 10px rgb(0 0 0 / 0.4);
+    }
+
+    .switch-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+    }
+
+    /* Clean Matte Recessed Track (NO glass on track) */
+    .lg-switch {
+      position: relative;
+      width: 68px;
+      height: 32px;
+      border-radius: 999px;
+      background: rgb(12 15 24 / 0.62);
+      box-shadow:
+        inset 0 2px 6px rgb(0 0 0 / 0.45),
+        inset 0 0 0 1px rgb(255 255 255 / 0.16);
+      transition: background-color 0.35s var(--smooth), box-shadow 0.35s ease;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .lg-switch[aria-checked="true"] {
+      background: var(--ios-green);
+      box-shadow:
+        inset 0 2px 6px rgb(0 0 0 / 0.2),
+        0 0 20px rgb(48 209 88 / 0.45);
+    }
+
+    .lg-switch[data-accent="purple"][aria-checked="true"] {
+      background: var(--ios-purple);
+      box-shadow:
+        inset 0 2px 6px rgb(0 0 0 / 0.2),
+        0 0 20px rgb(191 90 242 / 0.45);
+    }
+
+    .lg-switch[data-accent="blue"][aria-checked="true"] {
+      background: var(--ios-blue);
+      box-shadow:
+        inset 0 2px 6px rgb(0 0 0 / 0.2),
+        0 0 20px rgb(10 132 255 / 0.45);
+    }
+
+    /* Overhanging Clear Liquid Glass Lens Overlay Knob (Taller than 32px track) */
+    .lg-switch-knob {
+      position: absolute;
+      top: -5px;
+      left: -2px;
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      pointer-events: none;
+      background: rgb(255 255 255 / 0.1);
+      box-shadow:
+        inset 0 1.5px 0 rgb(255 255 255 / 0.9),
+        inset 0 -1px 0 rgb(255 255 255 / 0.28),
+        inset 0 0 0 1px rgb(255 255 255 / 0.38),
+        0 6px 18px rgb(0 0 0 / 0.32);
+      transform-origin: center center;
+      transition:
+        transform 0.44s var(--spring),
+        background-color 0.25s ease;
+    }
+
+    .lg-switch[aria-checked="true"] .lg-switch-knob {
+      transform: translateX(30px);
+    }
+
+    /* Liquid horizontal stretch on press (:active) */
+    .lg-switch:active .lg-switch-knob {
+      transform: translateX(3px) scaleX(1.24) scaleY(0.92);
+    }
+
+    .lg-switch[aria-checked="true"]:active .lg-switch-knob {
+      transform: translateX(27px) scaleX(1.24) scaleY(0.92);
+    }
+
+    /* ==========================================================================
+       7. COMPONENT 3: TAB BUTTONS & SLIDING LIQUID GLASS LENS OVERLAY
+       ========================================================================== */
+    .segmented-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    /* Matte Recessed Track (NO glass on outer bar) */
+    .lg-segmented {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgb(10 13 22 / 0.56);
+      box-shadow:
+        inset 0 2px 8px rgb(0 0 0 / 0.42),
+        inset 0 0 0 1px rgb(255 255 255 / 0.14);
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    /* Sliding Liquid Glass Lens Overlay */
+    .lg-segment-indicator {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      height: calc(100% - 10px);
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 2;
+      transition:
+        transform 0.46s var(--spring),
+        width 0.46s var(--spring);
+    }
+
+    /* Individual Tab Buttons with interactive glass on hover/focus */
+    .lg-segment-btn {
+      position: relative;
+      z-index: 3;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      transition: color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .lg-segment-btn:hover:not([aria-selected="true"]) {
+      color: #fff;
+      background: rgb(255 255 255 / 0.12);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+    }
+
+    .lg-segment-btn[aria-selected="true"] {
+      color: #fff;
+    }
+
+    .segment-caption {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+    }
+
+    /* ==========================================================================
+       8. iOS BOTTOM TAB BAR (MATTE TRACK + SLIDING LIQUID GLASS LENS OVERLAY)
+       ========================================================================== */
+    .floating-tabbar-dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(440px, calc(100vw - 28px));
+    }
+
+    /* Matte Recessed Bar (NO glass on outer bar) */
+    .lg-tabbar {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 7px;
+      border-radius: 999px;
+      background: rgb(10 13 22 / 0.68);
+      box-shadow:
+        inset 0 2px 8px rgb(0 0 0 / 0.45),
+        inset 0 0 0 1px rgb(255 255 255 / 0.15),
+        0 14px 36px rgb(0 0 0 / 0.45);
+    }
+
+    /* Sliding Liquid Glass Lens Overlay */
+    .lg-tab-indicator {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      height: calc(100% - 14px);
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 2;
+      transition:
+        transform 0.46s var(--spring),
+        width 0.46s var(--spring);
+    }
+
+    .lg-tab-btn {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 6px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: color 0.22s ease, transform 0.25s var(--spring), background-color 0.22s ease;
+    }
+
+    .lg-tab-btn:hover:not([aria-selected="true"]) {
+      color: #fff;
+      background: rgb(255 255 255 / 0.1);
+    }
+
+    .lg-tab-btn svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    .lg-tab-btn[aria-selected="true"] {
+      color: #fff;
+    }
+
+    .lg-tab-btn:active {
+      transform: scale(0.92);
+    }
+
+    .tab-badge {
+      position: absolute;
+      top: 5px;
+      right: calc(50% - 18px);
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--ios-red);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgb(255 69 58 / 0.55);
+      transition: transform 0.3s var(--spring), opacity 0.25s ease;
+    }
+
+    .tab-badge.is-hidden {
+      transform: scale(0);
+      opacity: 0;
+    }
+
+    /* ==========================================================================
+       9. DRAGGABLE LIQUID GLASS PILL BUTTON & TOAST
+       ========================================================================== */
+    .draggable-lens {
+      position: fixed;
+      top: 124px;
+      right: 28px;
+      z-index: 50;
+      padding: 13px 20px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .draggable-lens:active {
+      cursor: grabbing;
+      transform: scale(1.04);
+    }
+
+    .lg-toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-130%);
+      z-index: 60;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgb(15 18 28 / 0.88);
+      border: 1px solid rgb(255 255 255 / 0.22);
+      box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.4s var(--spring), opacity 0.22s ease;
+    }
+
+    .lg-toast.is-visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    #lg-svg-defs {
+      position: fixed;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 22px 16px 124px;
+        gap: 30px;
+      }
+      .draggable-lens {
+        top: auto;
+        bottom: 102px;
+        right: 16px;
+        padding: 11px 16px;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden SVG Filter Definitions Container -->
+  <svg id="lg-svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs id="lg-defs-root"></defs>
+  </svg>
+
+  <!-- High-Contrast Switchable Backdrop Stage -->
+  <div class="backdrop-stage" id="backdrop-stage" data-theme="mesh" aria-hidden="true">
+    <div class="backdrop-mesh-art">
+      <div class="mesh-stripes"></div>
+      <div class="mesh-typography">
+        <span>LIQUID GLASS</span>
+        <span>REFRACTION</span>
+        <span>iOS CONTROLS</span>
+      </div>
+    </div>
+    <div class="backdrop-grid-art"></div>
+    <div class="backdrop-aurora-art"></div>
+  </div>
+
+  <!-- Flat Toast Notification -->
+  <div class="lg-toast" id="lg-toast" role="status" aria-live="polite"></div>
+
+  <!-- Draggable Liquid Glass Pill Button -->
+  <button
+    type="button"
+    class="draggable-lens liquid-glass"
+    id="draggable-lens"
+    data-liquid-glass
+    aria-label="Draggable Liquid Glass Pill"
+  >
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"></circle>
+      <path d="m21 21-4.3-4.3"></path>
+    </svg>
+    <span>Drag Glass Pill</span>
+  </button>
+
+  <!-- Open, Flat Main Layout (NO Glass Boxes or Cards) -->
+  <main class="app-shell">
+
+    <!-- Flat Header & Live Engine Controls -->
+    <header class="top-header">
+      <div class="header-top-row">
+        <div class="brand-block">
+          <h1>iOS Liquid Glass Controls</h1>
+          <p>Glass applied strictly to interactive buttons, tab overlays &amp; switch knobs — zero glass boxes</p>
+        </div>
+        <div class="status-badge" id="engine-status-badge">
+          <span class="status-dot"></span>
+          <span id="engine-status-text">Detecting Engine...</span>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <!-- Backdrop Selector Liquid Glass Pill Buttons -->
+        <div class="bg-switcher" role="group" aria-label="Backdrop Theme Switcher">
+          <button type="button" class="bg-pill liquid-glass is-active" data-liquid-glass data-set-theme="mesh">
+            Vibrant Mesh
+          </button>
+          <button type="button" class="bg-pill liquid-glass" data-liquid-glass data-set-theme="grid">
+            Architectural Grid
+          </button>
+          <button type="button" class="bg-pill liquid-glass" data-liquid-glass data-set-theme="aurora">
+            Deep Aurora
+          </button>
+        </div>
+
+        <!-- Minimal Flat Inline Sliders -->
+        <div class="sliders-group">
+          <label class="slider-item">
+            <span>Scale</span>
+            <input type="range" id="slider-scale" min="0" max="60" value="26" />
+            <output id="out-scale">26</output>
+          </label>
+          <label class="slider-item">
+            <span>Bezel</span>
+            <input type="range" id="slider-bezel" min="6" max="32" value="18" />
+            <output id="out-bezel">18</output>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <!-- Section 1: All Liquid Glass Buttons -->
+    <section class="showcase-section" aria-labelledby="sec-buttons">
+      <div class="section-header">
+        <h2 id="sec-buttons">Liquid Glass Buttons</h2>
+        <span>Pill &amp; Icon buttons with pointer-tracking specular sheen and iOS spring press</span>
+      </div>
+
+      <!-- Standard Pill Buttons -->
+      <div class="button-row">
+        <button type="button" class="lg-btn lg-btn-primary liquid-glass" data-liquid-glass data-toast="Primary Glass Clicked">
+          <span>Primary Glass</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path>
+            <path d="m12 5 7 7-7 7"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="lg-btn lg-btn-clear liquid-glass" data-liquid-glass data-toast="Subtle Clear Glass Clicked">
+          <span>Subtle Clear</span>
+        </button>
+
+        <button type="button" class="lg-btn lg-btn-blue liquid-glass" data-liquid-glass data-toast="iOS Blue Action Triggered">
+          <span>iOS Blue</span>
+        </button>
+
+        <button type="button" class="lg-btn lg-btn-emerald liquid-glass" data-liquid-glass data-toast="Emerald Confirmed">
+          <span>Emerald</span>
+        </button>
+
+        <button type="button" class="lg-btn lg-btn-red liquid-glass" data-liquid-glass data-toast="Destructive Action Triggered">
+          <span>Destructive</span>
+        </button>
+      </div>
+
+      <!-- Circular & Squircle Icon Buttons -->
+      <div class="button-row" aria-label="Circular and Squircle Icon Buttons">
+        <button type="button" class="lg-btn lg-icon-btn liquid-glass" id="btn-play" data-liquid-glass aria-label="Play" aria-pressed="false">
+          <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="7 4 20 12 7 20 7 4"></polygon>
+          </svg>
+        </button>
+
+        <button type="button" class="lg-btn lg-icon-btn liquid-glass" id="btn-heart" data-liquid-glass aria-label="Like" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="lg-btn lg-icon-btn liquid-glass" data-liquid-glass aria-label="Share" data-toast="Share Sheet Opened">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+        </button>
+
+        <button type="button" class="lg-btn lg-icon-btn squircle liquid-glass" data-liquid-glass aria-label="Search" data-toast="Spotlight Search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="lg-btn lg-icon-btn squircle liquid-glass" data-liquid-glass aria-label="Add New" data-toast="New Item Created">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14"></path>
+            <path d="M5 12h14"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="lg-btn lg-icon-btn squircle liquid-glass" data-liquid-glass aria-label="Settings" data-toast="Settings Opened">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Section 2: Switch Buttons with Overhanging Glass Overlay -->
+    <section class="showcase-section" aria-labelledby="sec-switches">
+      <div class="section-header">
+        <h2 id="sec-switches">Switch Buttons (Glass Lens Overlay)</h2>
+        <span>Matte recessed track + overhanging refracting glass knob that stretches on press</span>
+      </div>
+
+      <div class="switch-row">
+        <div class="switch-item">
+          <button type="button" class="lg-switch lg-focusable" role="switch" aria-checked="true" aria-label="Wi-Fi">
+            <span class="lg-switch-knob liquid-glass" data-liquid-glass></span>
+          </button>
+          <div class="switch-meta">
+            <span class="switch-title">Wi-Fi</span>
+            <span class="switch-sub">Studio 5GHz</span>
+          </div>
+        </div>
+
+        <div class="switch-item">
+          <button type="button" class="lg-switch lg-focusable" role="switch" aria-checked="true" data-accent="purple" aria-label="Focus Mode">
+            <span class="lg-switch-knob liquid-glass" data-liquid-glass></span>
+          </button>
+          <div class="switch-meta">
+            <span class="switch-title">Focus Mode</span>
+            <span class="switch-sub">Do Not Disturb</span>
+          </div>
+        </div>
+
+        <div class="switch-item">
+          <button type="button" class="lg-switch lg-focusable" id="switch-dark-glass" role="switch" aria-checked="false" data-accent="blue" aria-label="Dark Glass Theme">
+            <span class="lg-switch-knob liquid-glass" data-liquid-glass></span>
+          </button>
+          <div class="switch-meta">
+            <span class="switch-title">Dark Glass Theme</span>
+            <span class="switch-sub">Smoked tint toggle</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Segmented Control (Matte Track + Sliding Glass Lens Overlay) -->
+    <section class="showcase-section" aria-labelledby="sec-segmented">
+      <div class="section-header">
+        <h2 id="sec-segmented">Segmented Control</h2>
+        <span>Matte recessed track + sliding Liquid Glass lens overlay (Arrow keys supported)</span>
+      </div>
+
+      <div class="segmented-wrap">
+        <div class="lg-segmented" id="segmented-control" role="tablist" aria-label="Timeframe Selector">
+          <div class="lg-segment-indicator liquid-glass" id="segment-indicator" data-liquid-glass aria-hidden="true"></div>
+          <button type="button" class="lg-segment-btn lg-focusable" role="tab" aria-selected="true" data-caption="Viewing hourly activity for Today.">Day</button>
+          <button type="button" class="lg-segment-btn lg-focusable" role="tab" aria-selected="false" data-caption="Viewing 7-day summary for this Week.">Week</button>
+          <button type="button" class="lg-segment-btn lg-focusable" role="tab" aria-selected="false" data-caption="Viewing 30-day trends for this Month.">Month</button>
+          <button type="button" class="lg-segment-btn lg-focusable" role="tab" aria-selected="false" data-caption="Viewing 12-month overview for this Year.">Year</button>
+        </div>
+        <p class="segment-caption" id="segment-caption">Viewing hourly activity for Today.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- iOS Bottom Tab Bar (Matte Track + Sliding Liquid Glass Lens Overlay) -->
+  <nav class="floating-tabbar-dock" aria-label="Primary Navigation">
+    <div class="lg-tabbar" id="floating-tabbar" role="tablist">
+      <div class="lg-tab-indicator liquid-glass" id="tab-indicator" data-liquid-glass aria-hidden="true"></div>
+
+      <button type="button" class="lg-tab-btn lg-focusable" role="tab" aria-selected="true" data-tab="Home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span>Home</span>
+      </button>
+
+      <button type="button" class="lg-tab-btn lg-focusable" role="tab" aria-selected="false" data-tab="Explore">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+        </svg>
+        <span>Explore</span>
+      </button>
+
+      <button type="button" class="lg-tab-btn lg-focusable" role="tab" aria-selected="false" data-tab="Inbox" id="tab-inbox">
+        <span class="tab-badge" id="inbox-badge">3</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+        </svg>
+        <span>Inbox</span>
+      </button>
+
+      <button type="button" class="lg-tab-btn lg-focusable" role="tab" aria-selected="false" data-tab="Profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span>Profile</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ========================================================================
+         1. CORE 3-LAYER LIQUID GLASS ENGINE (SDF DISPLACEMENT MAP + CHROMIUM)
+         ======================================================================== */
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const defsRoot = document.getElementById("lg-defs-root");
+
+      // Layer 3: Chromium Progressive Enhancement Detection
+      const isChromium =
+        navigator.userAgentData?.brands?.some((b) => b.brand === "Chromium") ??
+        false;
+
+      const engineState = {
+        scale: 26,
+        bezel: 18,
+      };
+
+      const statusBadge = document.getElementById("engine-status-badge");
+      const statusText = document.getElementById("engine-status-text");
+      if (isChromium) {
+        statusBadge.classList.add("active");
+        statusText.textContent = "SVG Refraction: Active (Chromium)";
+      } else {
+        statusText.textContent = "Universal CSS Layer 1 Active";
+      }
+
+      /**
+       * Generates a rounded-rectangle Signed Distance Function (SDF) displacement map
+       * on an offscreen canvas.
+       */
+      function makeDisplacementMap(w, h, r, bezel) {
+        const cw = Math.max(2, Math.round(w));
+        const ch = Math.max(2, Math.round(h));
+        const radius = Math.min(r, cw / 2, ch / 2);
+        const effBezel = Math.max(2, Math.min(bezel, Math.min(cw, ch) / 2));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext("2d");
+        const img = ctx.createImageData(cw, ch);
+        const data = img.data;
+
+        const halfW = cw / 2;
+        const halfH = ch / 2;
+        const boxW = halfW - radius;
+        const boxH = halfH - radius;
+
+        for (let y = 0; y < ch; y++) {
+          const py = y + 0.5 - halfH;
+          const ay = Math.abs(py);
+          const qy = ay - boxH;
+
+          for (let x = 0; x < cw; x++) {
+            const px = x + 0.5 - halfW;
+            const ax = Math.abs(px);
+            const qx = ax - boxW;
+
+            const ox = Math.max(qx, 0);
+            const oy = Math.max(qy, 0);
+            const outsideLen = Math.hypot(ox, oy);
+            const insideDist = Math.min(Math.max(qx, qy), 0);
+            const sdf = outsideLen + insideDist - radius;
+
+            const idx = (y * cw + x) * 4;
+            let rVal = 128;
+            let gVal = 128;
+
+            const inset = -sdf;
+            if (inset > 0 && inset < effBezel) {
+              const t = 1 - inset / effBezel;
+              const strength = t * t;
+
+              let nx = 0;
+              let ny = 0;
+              if (outsideLen > 0.0001) {
+                nx = (ox / outsideLen) * (px < 0 ? -1 : 1);
+                ny = (oy / outsideLen) * (py < 0 ? -1 : 1);
+              } else if (qx > qy) {
+                nx = px < 0 ? -1 : 1;
+              } else {
+                ny = py < 0 ? -1 : 1;
+              }
+
+              rVal = Math.round(128 - nx * strength * 127);
+              gVal = Math.round(128 - ny * strength * 127);
+            }
+
+            data[idx] = Math.max(0, Math.min(255, rVal));
+            data[idx + 1] = Math.max(0, Math.min(255, gVal));
+            data[idx + 2] = 128;
+            data[idx + 3] = 255;
+          }
+        }
+
+        ctx.putImageData(img, 0, 0);
+        return canvas.toDataURL("image/png");
+      }
+
+      const glassRegistry = [];
+      let filterCounter = 0;
+
+      function createFilterEntry(el) {
+        const id = `lg-filter-${++filterCounter}`;
+        const filter = document.createElementNS(SVG_NS, "filter");
+        filter.setAttribute("id", id);
+        filter.setAttribute("color-interpolation-filters", "sRGB");
+        filter.setAttribute("x", "0%");
+        filter.setAttribute("y", "0%");
+        filter.setAttribute("width", "100%");
+        filter.setAttribute("height", "100%");
+
+        const feImage = document.createElementNS(SVG_NS, "feImage");
+        feImage.setAttribute("result", "map");
+        feImage.setAttribute("preserveAspectRatio", "none");
+
+        const feDisp = document.createElementNS(SVG_NS, "feDisplacementMap");
+        feDisp.setAttribute("in", "SourceGraphic");
+        feDisp.setAttribute("in2", "map");
+        feDisp.setAttribute("scale", String(engineState.scale));
+        feDisp.setAttribute("xChannelSelector", "R");
+        feDisp.setAttribute("yChannelSelector", "G");
+
+        filter.appendChild(feImage);
+        filter.appendChild(feDisp);
+        defsRoot.appendChild(filter);
+
+        const entry = { el, id, feImage, feDisp, lastW: 0, lastH: 0, lastR: 0 };
+        glassRegistry.push(entry);
+        return entry;
+      }
+
+      function updateFilterMap(entry, force = false) {
+        if (!isChromium) return;
+        const rect = entry.el.getBoundingClientRect();
+        const w = Math.round(rect.width);
+        const h = Math.round(rect.height);
+        if (w < 4 || h < 4) return;
+
+        const computed = getComputedStyle(entry.el);
+        const r = parseFloat(computed.borderTopLeftRadius) || 0;
+
+        if (!force && w === entry.lastW && h === entry.lastH && r === entry.lastR) {
+          return;
+        }
+
+        entry.lastW = w;
+        entry.lastH = h;
+        entry.lastR = r;
+
+        const dataUrl = makeDisplacementMap(w, h, r, engineState.bezel);
+        entry.feImage.setAttribute("href", dataUrl);
+        entry.feDisp.setAttribute("scale", String(engineState.scale));
+
+        entry.el.classList.add("is-refracting");
+        entry.el.style.backdropFilter = `url(#${entry.id}) blur(1px) saturate(160%)`;
+      }
+
+      const resizeTimers = new WeakMap();
+      const glassResizeObserver = new ResizeObserver((entries) => {
+        for (const item of entries) {
+          const target = item.target;
+          const reg = glassRegistry.find((g) => g.el === target);
+          if (!reg) continue;
+          clearTimeout(resizeTimers.get(target));
+          resizeTimers.set(
+            target,
+            setTimeout(() => updateFilterMap(reg), 45)
+          );
+        }
+      });
+
+      // Register all interactive [data-liquid-glass] controls
+      document.querySelectorAll("[data-liquid-glass]").forEach((el) => {
+        el.addEventListener("pointermove", (e) => {
+          const rect = el.getBoundingClientRect();
+          const x = ((e.clientX - rect.left) / rect.width) * 100;
+          const y = ((e.clientY - rect.top) / rect.height) * 100;
+          el.style.setProperty("--mx", `${x.toFixed(1)}%`);
+          el.style.setProperty("--my", `${y.toFixed(1)}%`);
+        });
+
+        if (isChromium) {
+          const entry = createFilterEntry(el);
+          glassResizeObserver.observe(el);
+          updateFilterMap(entry, true);
+        }
+      });
+
+      /* ========================================================================
+         2. LIVE SLIDERS & BACKDROP THEME SWITCHER
+         ======================================================================== */
+      const sliderScale = document.getElementById("slider-scale");
+      const outScale = document.getElementById("out-scale");
+      const sliderBezel = document.getElementById("slider-bezel");
+      const outBezel = document.getElementById("out-bezel");
+
+      sliderScale.addEventListener("input", () => {
+        engineState.scale = Number(sliderScale.value);
+        outScale.textContent = engineState.scale;
+        for (const entry of glassRegistry) {
+          entry.feDisp.setAttribute("scale", String(engineState.scale));
+        }
+      });
+
+      let bezelTimer = null;
+      sliderBezel.addEventListener("input", () => {
+        engineState.bezel = Number(sliderBezel.value);
+        outBezel.textContent = engineState.bezel;
+        clearTimeout(bezelTimer);
+        bezelTimer = setTimeout(() => {
+          for (const entry of glassRegistry) {
+            updateFilterMap(entry, true);
+          }
+        }, 60);
+      });
+
+      const backdropStage = document.getElementById("backdrop-stage");
+      const themeButtons = document.querySelectorAll("[data-set-theme]");
+      themeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          backdropStage.dataset.theme = btn.dataset.setTheme;
+          themeButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
+        });
+      });
+
+      /* ========================================================================
+         3. TOAST & INTERACTIVE BUTTONS
+         ======================================================================== */
+      const toastEl = document.getElementById("lg-toast");
+      let toastTimer = null;
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("is-visible"), 2000);
+      }
+
+      document.querySelectorAll("[data-toast]").forEach((btn) => {
+        btn.addEventListener("click", () => showToast(btn.dataset.toast));
+      });
+
+      const btnPlay = document.getElementById("btn-play");
+      const iconPlay = document.getElementById("icon-play");
+      btnPlay.addEventListener("click", () => {
+        const next = btnPlay.getAttribute("aria-pressed") !== "true";
+        btnPlay.setAttribute("aria-pressed", String(next));
+        btnPlay.setAttribute("aria-label", next ? "Pause" : "Play");
+        iconPlay.innerHTML = next
+          ? '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>'
+          : '<polygon points="7 4 20 12 7 20 7 4"></polygon>';
+        showToast(next ? "Playback Resumed" : "Playback Paused");
+      });
+
+      const btnHeart = document.getElementById("btn-heart");
+      btnHeart.addEventListener("click", () => {
+        const liked = btnHeart.classList.toggle("is-liked");
+        btnHeart.setAttribute("aria-pressed", String(liked));
+        showToast(liked ? "Added to Favorites" : "Removed from Favorites");
+      });
+
+      /* ========================================================================
+         4. SWITCH BUTTONS WITH OVERHANGING GLASS OVERLAY
+         ======================================================================== */
+      const darkGlassSwitch = document.getElementById("switch-dark-glass");
+
+      function toggleSwitch(sw) {
+        const next = sw.getAttribute("aria-checked") !== "true";
+        sw.setAttribute("aria-checked", String(next));
+
+        if (sw === darkGlassSwitch) {
+          document.body.classList.toggle("dark-glass-mode", next);
+          showToast(next ? "Dark Glass Theme Enabled" : "Light Glass Theme Enabled");
+        }
+      }
+
+      document.querySelectorAll('.lg-switch[role="switch"]').forEach((sw) => {
+        sw.addEventListener("click", () => toggleSwitch(sw));
+        sw.addEventListener("keydown", (e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            toggleSwitch(sw);
+          }
+        });
+      });
+
+      /* ========================================================================
+         5. SEGMENTED CONTROL & BOTTOM TAB BAR (SLIDING GLASS LENS OVERLAYS)
+         ======================================================================== */
+      function initSlidingTabGroup(containerId, indicatorId, onSelect) {
+        const container = document.getElementById(containerId);
+        const indicator = document.getElementById(indicatorId);
+        const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
+
+        function positionIndicator(tab) {
+          if (!tab) return;
+          const pad = parseFloat(getComputedStyle(container).paddingLeft) || 5;
+          indicator.style.width = `${tab.offsetWidth}px`;
+          indicator.style.transform = `translateX(${tab.offsetLeft - pad}px)`;
+        }
+
+        function selectTab(tab, focusTab = false) {
+          tabs.forEach((t) => {
+            const active = t === tab;
+            t.setAttribute("aria-selected", String(active));
+            t.setAttribute("tabindex", active ? "0" : "-1");
+          });
+          positionIndicator(tab);
+          if (focusTab) tab.focus();
+          if (onSelect) onSelect(tab);
+        }
+
+        tabs.forEach((tab, idx) => {
+          tab.addEventListener("click", () => selectTab(tab));
+          tab.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight") {
+              e.preventDefault();
+              selectTab(tabs[(idx + 1) % tabs.length], true);
+            } else if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              selectTab(tabs[(idx - 1 + tabs.length) % tabs.length], true);
+            }
+          });
+        });
+
+        const initial = tabs.find((t) => t.getAttribute("aria-selected") === "true") || tabs[0];
+        selectTab(initial);
+        window.addEventListener("resize", () => {
+          const current = tabs.find((t) => t.getAttribute("aria-selected") === "true");
+          positionIndicator(current);
+        });
+      }
+
+      const segmentCaption = document.getElementById("segment-caption");
+      initSlidingTabGroup("segmented-control", "segment-indicator", (tab) => {
+        segmentCaption.textContent = tab.dataset.caption || "";
+      });
+
+      const inboxBadge = document.getElementById("inbox-badge");
+      initSlidingTabGroup("floating-tabbar", "tab-indicator", (tab) => {
+        if (tab.id === "tab-inbox" && !inboxBadge.classList.contains("is-hidden")) {
+          inboxBadge.classList.add("is-hidden");
+          showToast("Inbox Opened — 3 Messages Read");
+        }
+      });
+
+      /* ========================================================================
+         6. DRAGGABLE LIQUID GLASS PILL BUTTON
+         ======================================================================== */
+      const lens = document.getElementById("draggable-lens");
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+      let originLeft = 0;
+      let originTop = 0;
+
+      lens.addEventListener("pointerdown", (e) => {
+        isDragging = true;
+        lens.setPointerCapture(e.pointerId);
+        const rect = lens.getBoundingClientRect();
+        lens.style.right = "auto";
+        lens.style.bottom = "auto";
+        lens.style.left = `${rect.left}px`;
+        lens.style.top = `${rect.top}px`;
+        originLeft = rect.left;
+        originTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+      });
+
+      lens.addEventListener("pointermove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        const maxX = window.innerWidth - lens.offsetWidth - 8;
+        const maxY = window.innerHeight - lens.offsetHeight - 8;
+        lens.style.left = `${Math.max(8, Math.min(maxX, originLeft + dx))}px`;
+        lens.style.top = `${Math.max(8, Math.min(maxY, originTop + dy))}px`;
+      });
+
+      const endDrag = () => {
+        isDragging = false;
+      };
+      lens.addEventListener("pointerup", endDrag);
+      lens.addEventListener("pointercancel", endDrag);
+    })();
+  </script>
+</body>
+</html>
